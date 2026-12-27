@@ -1,0 +1,64 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: orders
+      POSTGRES_DB: orders
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env}
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "localhost", "-U", "orders"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  migrate:
+    image: migrate/migrate:v4.18.3
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./migrations:/migrations:ro
+    entrypoint: ["migrate", "-path", "/migrations", "-database", "postgres://orders:${POSTGRES_PASSWORD}@db/orders?sslmode=disable"]
+    command: ["up"]
+
+  catalog:
+    build:
+      context: .
+      args:
+        SERVICE: catalog
+    environment:
+      GRPC_ADDR: ":50051"
+
+  cart:
+    build:
+      context: .
+      args:
+        SERVICE: cart
+    environment:
+      GRPC_ADDR: ":50052"
+      CATALOG_ADDR: catalog:50051
+    depends_on:
+      - catalog
+
+  api:
+    build: .
+    environment:
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?Copy .env.example to .env}
+      CATALOG_ADDR: catalog:50051
+      CART_ADDR: cart:50052
+      DATABASE_URL: postgres://orders:${POSTGRES_PASSWORD}@db/orders?sslmode=disable
+    depends_on:
+      cart:
+        condition: service_started
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:8080:8080"
+    stop_grace_period: 15s
+
+volumes:
+  data:

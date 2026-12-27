@@ -1,0 +1,25 @@
+syntax = "proto3";
+
+package shop.v1;
+option go_package = "example.com/order-service/internal/pb";
+
+import "google/protobuf/empty.proto";
+
+service Catalog {
+  rpc ListProducts(google.protobuf.Empty) returns (ProductList);
+  rpc GetProduct(ProductRequest) returns (Product);
+}
+
+message ProductRequest {
+  int64 id = 1;
+}
+
+message Product {
+  int64 id = 1;
+  string name = 2;
+  int64 price = 3;
+}
+
+message ProductList {
+  repeated Product products = 1;
+}
